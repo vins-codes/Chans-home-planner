@@ -25,7 +25,7 @@
     // L 形組合床：理解 B — 主體 207×104，伸出 60×44 貼長邊一端、向外伸 44 → 總佔地 207×148
     { id: "lbed", cat: "kids", name: "組合床 L 形", w: 207, d: 148, h: 183, shape: "L", color: "#a9c3dd",
       note: "主體 207×104（高183）＋伸出 60×44（高73）",
-      rects: [ { x: 0, y: 0, w: 207, d: 104 }, { x: 0, y: 104, w: 60, d: 44 } ] },
+      rects: [ { x: 0, y: 0, w: 207, d: 104 }, { x: 147, y: 104, w: 60, d: 44 } ] },
     { id: "citrwardrobe", cat: "kids", name: "希瑜衣櫃", w: 55, d: 119, h: 199, color: "#c2a27c" },
     { id: "citrdesk1", cat: "kids", name: "希瑜書桌 1", w: 105, d: 50, color: "#d8b48a" },
     { id: "citrdesk2", cat: "kids", name: "希瑜書桌 2", w: 70, d: 50, color: "#d8b48a" },
@@ -90,7 +90,8 @@
   }
   function localPoly(def, it) {
     if (def.shape !== "L") return [[0, 0], [def.w, 0], [def.w, def.d], [0, def.d]];
-    const p = [[0, 0], [207, 0], [207, 104], [60, 104], [60, 148], [0, 148]];
+    // 預設（2026-12-21 鏡像反轉後）：伸出部分喺右邊 x 147..207
+    const p = [[0, 0], [207, 0], [207, 148], [147, 148], [147, 104], [0, 104]];
     return it && it.flip ? p.map(([x, y]) => [207 - x, y]) : p;
   }
   // transform local point -> world. rot in degrees (0/90/180/270), rotation about bbox centre.
@@ -403,7 +404,7 @@
       if (bad) el("polygon", { points: poly.map(p => p.join(",")).join(" "), fill: "#e53935", "fill-opacity": 0.38, stroke: "none", "pointer-events": "none" }, g);
       // L divider line between main and wing
       if (def.shape === "L") {
-        const a = T(it.flip ? [147, 104] : [0, 104]), b = T(it.flip ? [207, 104] : [60, 104]);
+        const a = T(it.flip ? [0, 104] : [147, 104]), b = T(it.flip ? [60, 104] : [207, 104]);
         el("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: "#4a6f92", "stroke-width": 1.2, "stroke-dasharray": "5 3", "pointer-events": "none" }, g);
       }
       if (def.kind === "bed") { // pillow hint
@@ -441,7 +442,7 @@
     const b = el("tspan", { x: lx, dy: "1.15em", "font-weight": 400, "font-size": fs * 0.85 }, t); b.textContent = sub;
     if (def.shape === "L") {
       const T = xform(it, def);
-      const wc = T(it.flip ? [177, 126] : [30, 126]);
+      const wc = T(it.flip ? [30, 126] : [177, 126]);
       const w = el("text", { x: wc[0], y: wc[1], "text-anchor": "middle", "dominant-baseline": "middle", "font-size": 9, fill: "#1f2a33", "pointer-events": "none" }, g);
       w.textContent = "60×44";
     }
