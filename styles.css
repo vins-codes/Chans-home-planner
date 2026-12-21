@@ -43,14 +43,19 @@ aside{background:var(--panel);display:flex;flex-direction:column;min-height:0}
 .pills{display:flex;gap:5px;padding:0 14px 8px;flex-wrap:wrap}
 .pill{border-radius:999px;padding:4px 10px;font-size:12px}
 .pill.active{background:var(--ink);color:#fff;border-color:var(--ink)}
-.lib{flex:1;overflow:auto;padding:4px 10px 10px}
-.card{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:7px 9px;margin-bottom:6px;background:#fff;cursor:grab;touch-action:none;user-select:none}
+.lib{flex:1;overflow-y:auto;overflow-x:hidden;padding:4px 10px 10px;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}
+.card{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:7px 9px;margin-bottom:6px;background:#fff;cursor:default;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .card:hover{border-color:#b9cde0;box-shadow:var(--shadow)}
 .card.done{opacity:.62}
 .card .ico{width:58px;height:44px;flex:none;display:grid;place-items:center}
 .card .meta{flex:1;min-width:0}
 .card .nm{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card .dm{font-size:12px;color:var(--muted)}
+.card .side{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none}
+.add-btn{background:var(--accent);border-color:var(--accent);color:#fff;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;white-space:nowrap;touch-action:manipulation;min-height:34px}
+.add-btn:hover{background:#325a7a}
+.add-btn:disabled{background:#e9e6e0;border-color:#e0dcd4;color:#9a958d;opacity:1}
+.lib-tip{padding:0 14px 6px;font-size:11px;color:var(--muted)}
 .badge{font-size:11px;border-radius:999px;padding:2px 7px;white-space:nowrap}
 .badge.no{background:#f1efeb;color:#6d675f}
 .badge.yes{background:#e3f2e9;color:var(--green)}

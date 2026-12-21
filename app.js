@@ -452,13 +452,19 @@
   function drawSelection(it, def) {
     const bb = itemAABB(it);
     el("rect", { x: bb.x - 3, y: bb.y - 3, width: bb.w + 6, height: bb.h + 6, fill: "none", stroke: "#2f6fb3", "stroke-width": 1.4, "stroke-dasharray": "6 4", "vector-effect": "non-scaling-stroke", "pointer-events": "none" }, gOverlay);
-    // rotate handle
+    // on-canvas handles: rotate + delete (screen-sized, touch friendly ~36px)
     const hx = bb.x + bb.w + 3, hy = bb.y - 3;
-    const hr = 11 / scale();
-    const hg = el("g", { class: "rot-handle", style: "cursor:pointer" }, gOverlay);
-    el("circle", { cx: hx + hr * 1.2, cy: hy - hr * 1.2, r: hr, fill: "#fff", stroke: "#2f6fb3", "stroke-width": 1.6, "vector-effect": "non-scaling-stroke" }, hg);
-    const t = el("text", { x: hx + hr * 1.2, y: hy - hr * 1.2, "text-anchor": "middle", "dominant-baseline": "central", "font-size": hr * 1.3, fill: "#2f6fb3", "pointer-events": "none" }, hg);
-    t.textContent = "⟳";
+    const hr = 18 / scale();
+    const rcx = hx + hr * 1.1, rcy = hy - hr * 1.1;
+    const mk = (cls, cx, cy, stroke, fill, glyph, gsize) => {
+      const g = el("g", { class: cls, style: "cursor:pointer" }, gOverlay);
+      el("circle", { cx, cy, r: hr * 1.25, fill: "transparent", stroke: "none" }, g);
+      el("circle", { cx, cy, r: hr, fill, stroke, "stroke-width": 1.8, "vector-effect": "non-scaling-stroke" }, g);
+      const t = el("text", { x: cx, y: cy, "text-anchor": "middle", "dominant-baseline": "central", "font-size": hr * gsize, fill: stroke, "pointer-events": "none", "font-weight": 700 }, g);
+      t.textContent = glyph;
+    };
+    mk("rot-handle", rcx, rcy, "#2f6fb3", "#fff", "⟳", 1.25);
+    mk("del-handle", rcx + hr * 2.5, rcy, "#d9362b", "#fff", "✕", 1.05);
     drawClearances(it, bb);
   }
   // nearest obstacle in each direction from bbox edges (walls, solids, other furniture)
@@ -547,8 +553,10 @@
       const badge = placed === 0 ? '<span class="badge no">未擺放</span>'
         : placed >= qty ? '<span class="badge yes">已擺放' + (qty > 1 ? " " + placed + "/" + qty : "") + "</span>"
         : '<span class="badge part">已擺放 ' + placed + "/" + qty + "</span>";
+      const full = placed >= qty;
       card.innerHTML = '<div class="ico">' + miniIcon(def) + '</div><div class="meta"><div class="nm">' + esc(def.name) + (qty > 1 ? " ×" + qty : "") + (def.custom ? ' <span class="muted small">自訂</span>' : "") +
-        '</div><div class="dm">' + esc(dimText(def)) + (def.h ? "（高 " + def.h + "）" : "") + (def.shape === "L" ? "　高 183／73" : "") + '</div></div>' + badge;
+        '</div><div class="dm">' + esc(dimText(def)) + (def.h ? "（高 " + def.h + "）" : "") + (def.shape === "L" ? "　高 183／73" : "") + '</div></div>' +
+        '<div class="side">' + badge + '<button type="button" class="add-btn" data-add="' + esc(def.id) + '"' + (full ? " disabled" : "") + ' title="放入平面圖">＋ 放入</button></div>';
       lib.appendChild(card);
     });
     const total = CATALOG.reduce((s, d) => s + (d.qty || 1), 0);
@@ -747,7 +755,9 @@
       drag = { type: "ruler" }; renderRuler(); return;
     }
     const handle = e.target.closest(".rot-handle");
-    if (handle) { rotateSel(); return; }
+    if (handle) { e.stopPropagation(); rotateSel(); return; }
+    const del = e.target.closest(".del-handle");
+    if (del) { e.stopPropagation(); removeSel(); return; }
     const fg = e.target.closest(".furn");
     const pan = e.button === 1 || e.button === 2 || spaceDown || !fg;
     if (fg && !pan) {
@@ -813,35 +823,23 @@
     renderFurniture();
   }, { passive: false });
 
-  // sidebar: click to place / drag to canvas
-  let libDrag = null;
-  $("#lib").addEventListener("pointerdown", e => {
-    const card = e.target.closest(".card"); if (!card) return;
-    libDrag = { defId: card.dataset.def, sx: e.clientX, sy: e.clientY, moved: false, ghost: null };
-    card.setPointerCapture && card.setPointerCapture(e.pointerId);
+  // sidebar: ONLY the dedicated "＋ 放入" button adds furniture.
+  // Scrolling / swiping / tapping a card never places anything (native vertical scroll stays intact).
+  let libPress = null;
+  const lib = $("#lib");
+  lib.addEventListener("pointerdown", e => {
+    const b = e.target.closest(".add-btn");
+    libPress = b ? { btn: b, top: lib.scrollTop, scrolled: false } : null;
   });
-  window.addEventListener("pointermove", e => {
-    if (!libDrag) return;
-    if (!libDrag.moved && Math.hypot(e.clientX - libDrag.sx, e.clientY - libDrag.sy) > 6) {
-      libDrag.moved = true;
-      const g = document.createElement("div");
-      g.style.cssText = "position:fixed;pointer-events:none;z-index:99;background:#fff;border:1px solid #3d6b8f;border-radius:8px;padding:4px 8px;font-size:12px;box-shadow:0 4px 12px rgba(0,0,0,.15)";
-      g.textContent = defById(libDrag.defId).name;
-      document.body.appendChild(g); libDrag.ghost = g;
-    }
-    if (libDrag.ghost) { libDrag.ghost.style.left = (e.clientX + 10) + "px"; libDrag.ghost.style.top = (e.clientY + 10) + "px"; }
-  });
-  window.addEventListener("pointerup", e => {
-    if (!libDrag) return;
-    const ld = libDrag; libDrag = null;
-    if (ld.ghost) ld.ghost.remove();
-    if (!ld.moved) { placeDef(ld.defId); if (window.innerWidth <= 980) $("#left").classList.remove("open"); return; }
-    const r = svg.getBoundingClientRect();
-    if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
-      const w = clientToWorld(e.clientX, e.clientY);
-      placeDef(ld.defId, w.x, w.y);
-      if (window.innerWidth <= 980) $("#left").classList.remove("open");
-    }
+  lib.addEventListener("pointercancel", () => { libPress = null; });
+  lib.addEventListener("scroll", () => { if (libPress) libPress.scrolled = true; }, { passive: true });
+  lib.addEventListener("click", e => {
+    const b = e.target.closest(".add-btn");
+    if (!b || b.disabled) { libPress = null; return; }
+    const p = libPress; libPress = null;
+    if (p && (p.scrolled || lib.scrollTop !== p.top)) return;
+    placeDef(b.dataset.add);
+    if (window.innerWidth <= 980) $("#left").classList.remove("open");
   });
 
   // ---------------- keyboard ----------------
