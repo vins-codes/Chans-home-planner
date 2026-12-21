@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>員和2號 14F 傢俱擺位規劃器</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='3' y='3' width='26' height='26' fill='%23fdf6e3' stroke='%23333' stroke-width='3'/><rect x='8' y='14' width='16' height='8' rx='2' fill='%238fb3d9'/></svg>">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand">
+    <span class="logo">⌂</span>
+    <div>
+      <h1>員和2號 14F 傢俱擺位規劃器</h1>
+      <small>莊園街278號14樓 · 2026-12-21 實測平面圖 · 單位 cm</small>
+    </div>
+  </div>
+  <div class="tools">
+    <button class="mobile-only" id="btnLeft" title="傢俱清單">☰ 傢俱</button>
+    <label class="tool">格線對齊
+      <select id="snapSel">
+        <option value="0">關閉</option>
+        <option value="1">1cm</option>
+        <option value="5" selected>5cm</option>
+      </select>
+    </label>
+    <button class="tool toggle on" id="tgDoors" data-key="doors">顯示門軌跡</button>
+    <button class="tool toggle on" id="tgOutlets" data-key="outlets">顯示插座</button>
+    <button class="tool toggle" id="tgDims" data-key="dims">顯示尺寸</button>
+    <button class="tool toggle" id="tgRuler" data-key="ruler">📏 量度尺</button>
+    <span class="sep"></span>
+    <div class="slots" id="slotBar" title="5 個方案紀錄"></div>
+    <button class="tool" id="btnSlots">💾 方案紀錄</button>
+    <span class="sep"></span>
+    <button class="tool" id="btnUndo" title="復原 (Ctrl+Z)">↶ 復原</button>
+    <button class="tool" id="btnRedo" title="重做 (Ctrl+Y)">↷ 重做</button>
+    <button class="tool primary" id="btnPng">⬇ 匯出 PNG</button>
+    <button class="mobile-only" id="btnRight" title="屬性">屬性 ▤</button>
+  </div>
+</header>
+
+<main id="layout">
+  <aside id="left">
+    <div class="panel-head">
+      <h2>傢俱清單 <span id="libCount" class="muted"></span></h2>
+      <button class="icon-btn mobile-only" data-close="left">✕</button>
+    </div>
+    <input type="search" id="search" placeholder="搜尋傢俱…">
+    <div class="pills" id="pills">
+      <button class="pill active" data-cat="all">全部</button>
+      <button class="pill" data-cat="living">客廳</button>
+      <button class="pill" data-cat="master">主臥</button>
+      <button class="pill" data-cat="kids">仔女房</button>
+      <button class="pill" data-cat="kitchen">廚房</button>
+    </div>
+    <div id="lib" class="lib"></div>
+    <div class="left-foot">
+      <button class="primary wide" id="btnAdd">+ 新增傢俱</button>
+    </div>
+  </aside>
+
+  <section id="stage">
+    <svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="zoom-ctl">
+      <button id="zoomIn" title="放大">+</button>
+      <button id="zoomOut" title="縮小">−</button>
+      <button id="zoomFit" title="符合畫面">⤢</button>
+      <span id="zoomPct"></span>
+    </div>
+    <div class="hint" id="hint">拖曳傢俱自由擺放 · 滾輪縮放 · 拖背景平移 · R 旋轉 · F 翻轉 · Del 放回清單</div>
+    <div class="ruler-readout" id="rulerOut" hidden></div>
+  </section>
+
+  <aside id="right">
+    <div class="panel-head">
+      <h2>屬性</h2>
+      <button class="icon-btn mobile-only" data-close="right">✕</button>
+    </div>
+    <div id="inspector"></div>
+    <div class="right-foot">
+      <div class="summary-line"><span>已擺放</span><b id="placedCount"></b></div>
+      <div class="progress"><div id="progressBar"></div></div>
+      <div class="muted small" id="autosaveNote"></div>
+    </div>
+  </aside>
+</main>
+
+<!-- 方案紀錄 dialog -->
+<dialog id="dlgSlots">
+  <div class="dlg-head"><h3>5 個方案紀錄</h3><button class="icon-btn" data-close-dlg>✕</button></div>
+  <div id="slotList"></div>
+  <div class="dlg-foot">
+    <button id="btnExport">匯出 JSON 備份</button>
+    <button id="btnImport">匯入 JSON</button>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
+    <span class="muted small">紀錄儲存喺呢部裝置嘅瀏覽器（localStorage）；要同 Helen 分享或轉裝置，請用 JSON 匯出／匯入。</span>
+  </div>
+</dialog>
+
+<!-- 新增傢俱 dialog -->
+<dialog id="dlgAdd">
+  <form method="dialog" id="formAdd">
+    <div class="dlg-head"><h3>新增傢俱</h3></div>
+    <label>名稱 <input name="name" required maxlength="20" placeholder="例如：小茶几"></label>
+    <div class="row2">
+      <label>長 (cm) <input name="w" type="number" min="1" max="1000" step="0.5" required></label>
+      <label>闊 (cm) <input name="h" type="number" min="1" max="1000" step="0.5" required></label>
+    </div>
+    <div class="row2">
+      <label>分類
+        <select name="cat">
+          <option value="living">客廳</option>
+          <option value="master">主臥</option>
+          <option value="kids">仔女房</option>
+          <option value="kitchen">廚房</option>
+        </select>
+      </label>
+      <label>顏色 <input name="color" type="color" value="#c9b79c"></label>
+    </div>
+    <div class="dlg-foot end">
+      <button value="cancel" formnovalidate>取消</button>
+      <button value="ok" class="primary">加入清單</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" hidden></div>
+
+<script src="floorplan-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
