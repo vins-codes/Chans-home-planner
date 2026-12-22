@@ -70,7 +70,7 @@
 
   // openings drawn white over walls (door openings + 通道開口)
   const doors = [
-    { hinge: [0, 0],          w: DH, leaf: [1, 0],  swing: [0, 1],  label: "大門 FD1", name: "大門 FD1" },
+    { hinge: [0, 0],          w: DH, leaf: [0, 1],  swing: [1, 0],  label: "大門 FD1", name: "大門 FD1" }, // 門洞喺玄關左牆靠上，下面留 51；向玄關內（右）開
     { hinge: [KL + 13, KB],   w: 75, leaf: [1, 0],  swing: [0, -1], label: "FD5",      name: "廚房門 FD5" },
     { hinge: [BL, KB - 83],   w: 81, leaf: [0, 1],  swing: [1, 0],  label: "D5 81",    name: "陽台門 D5" },
     { hinge: [TR, T0 + 8],    w: 67, leaf: [0, 1],  swing: [-1, 0], label: "D4 67",    name: "廁所1門 D4" },
