@@ -7,7 +7,7 @@
   const XR = XL + 638;              // 右外牆
   const KB = 145.0;                 // 玄關底／客廳頂
   const LB = KB + 411;              // 客廳底
-  const KY0 = KB - 162;             // 廚房頂
+  const KY0 = KB - 145.5;           // 廚房頂：廚房深 145.5 = 廚櫃 56.5 + 走道 89（Vincent 2026-12-22 更正）
   const BY0 = KB - 167;             // 陽台頂
   const BL = XR - 200, KL = BL - 306;
   const T0 = LB;
@@ -145,7 +145,7 @@
     { t: "h", a: 295, b: XL, p: KB - 58, l: "124" },
     { t: "v", a: 0, b: KB - 50, p: 262, l: "94" },
     { t: "h", a: XL, b: KL, p: KB - 22, l: "104" },
-    { t: "v", a: KY0, b: KB, p: KL - 22, l: "162" },
+    { t: "v", a: KY0, b: KB, p: KL - 22, l: "145.5" },
     { t: "h", a: KL, b: KL + 92, p: KY0 - 20, l: "92" },
     { t: "v", a: KY0 + 56.5, b: KB, p: kx, l: "89" },
     { t: "h", a: KL + 13 + 75, b: BL, p: KB + 22, l: "218" },
