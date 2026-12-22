@@ -44,7 +44,7 @@ aside{background:var(--panel);display:flex;flex-direction:column;min-height:0}
 .pill{border-radius:999px;padding:4px 10px;font-size:12px}
 .pill.active{background:var(--ink);color:#fff;border-color:var(--ink)}
 .lib{flex:1;overflow-y:auto;overflow-x:hidden;padding:4px 10px 10px;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}
-.card{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:7px 9px;margin-bottom:6px;background:#fff;cursor:default;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.card{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:7px 9px;margin-bottom:6px;background:#fff;cursor:default;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .card:hover{border-color:#b9cde0;box-shadow:var(--shadow)}
 .card.done{opacity:.62}
 .card .ico{width:58px;height:44px;flex:none;display:grid;place-items:center}
@@ -129,7 +129,9 @@ dialog::backdrop{background:rgba(30,30,30,.35)}
   .slots{display:none}
 }
 
-.card .mini-acts{display:flex;gap:4px}
+.card-main{display:flex;gap:10px;align-items:center;width:100%}
+.card .mini-acts{display:flex;gap:6px;width:100%;justify-content:flex-end;border-top:1px dashed var(--line);padding-top:5px}
+.card .mini-acts .mini-btn{flex:1}
 .mini-btn{font-size:11px;padding:3px 7px;border-radius:6px;touch-action:manipulation;color:#555;background:#faf9f7}
 .mini-btn.del{color:var(--red)}
 .link-btn{display:block;width:100%;margin-top:6px;border:none;background:transparent;color:var(--muted);font-size:12px;text-decoration:underline}
@@ -137,3 +139,21 @@ dialog::backdrop{background:rgba(30,30,30,.35)}
 .confirm-msg{padding:4px 18px 8px;margin:0;font-size:14px;line-height:1.6}
 .danger-btn{background:var(--red);border-color:var(--red);color:#fff}
 .danger-btn:hover{background:#b92a21}
+
+/* ---- compact toolbar on phones (portrait & landscape) ---- */
+@media (max-width: 768px), (max-height: 500px) and (orientation: landscape), (max-width: 960px) and (orientation: landscape) {
+  #topbar{flex-wrap:nowrap;gap:8px;padding:4px 8px;min-height:42px;height:42px;overflow:hidden}
+  .brand{margin-right:0;gap:6px;flex:none}
+  .brand small{display:none}
+  .logo{width:28px;height:28px;font-size:16px;border-radius:7px}
+  .brand h1{font-size:13px;white-space:nowrap}
+  .tools{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch;gap:5px;flex:1;min-width:0;padding:2px 0}
+  .tools::-webkit-scrollbar{display:none}
+  .tools > *{flex:none}
+  .tools button{padding:5px 8px;font-size:12px;white-space:nowrap;border-radius:7px}
+  .tools .sep{display:none}
+}
+@media (max-width: 480px), (max-height: 500px) and (orientation: landscape) {
+  .brand h1{font-size:0;letter-spacing:0}
+  .brand h1::after{content:"員和2號 14F";font-size:13px;font-weight:700}
+}

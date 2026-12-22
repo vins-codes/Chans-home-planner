@@ -42,8 +42,9 @@
     items: [],          // placed pieces
     custom: [],         // custom furniture defs
     selected: null,
-    snap: 5,
+    snap: 1,            // 固定 1cm 格線對齊
     show: { doors: true, outlets: true, dims: false, ruler: false },
+    overrides: {},      // 原有傢俱的編輯內容 { id: {name,w,d,cat,color} }
     cat: "all", search: "",
     slots: [null, null, null, null, null],
     deleted: [],        // ids of deleted built-in furniture
@@ -71,6 +72,15 @@
   function toast(msg) {
     const t = $("#toast"); t.textContent = msg; t.hidden = false;
     clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 2200);
+  }
+  const BASE_CATALOG = JSON.parse(JSON.stringify(CATALOG));
+  function applyOverrides() {
+    CATALOG.forEach((d, i) => {
+      const b = BASE_CATALOG[i];
+      ["name", "w", "d", "cat", "color", "dimText"].forEach(k => { if (k in b) d[k] = b[k]; else delete d[k]; });
+      const o = state.overrides[d.id];
+      if (o) { Object.assign(d, o); if (("w" in o) || ("d" in o)) delete d.dimText; }
+    });
   }
   function defById(id) { return CATALOG.find(d => d.id === id) || state.custom.find(d => d.id === id); }
   function defOf(it) { return defById(it.defId); }
@@ -229,12 +239,13 @@
 
   // ---------------- persistence ----------------
   function snapshot() {
-    return JSON.stringify({ items: state.items, custom: state.custom, deleted: state.deleted });
+    return JSON.stringify({ items: state.items, custom: state.custom, deleted: state.deleted, overrides: state.overrides });
   }
   function restore(snap) {
     const o = JSON.parse(snap);
     state.items = o.items || []; state.custom = o.custom || [];
     state.deleted = Array.isArray(o.deleted) ? o.deleted : [];
+    state.overrides = o.overrides || {}; applyOverrides();
     if (state.selected && !state.items.find(i => i.uid === state.selected)) state.selected = null;
   }
   function persist() {
@@ -248,11 +259,12 @@
     try {
       const raw = localStorage.getItem(LS_KEY); if (!raw) return;
       const o = JSON.parse(raw);
-      if (o.current) { state.items = o.current.items || []; state.custom = o.current.custom || []; state.deleted = Array.isArray(o.current.deleted) ? o.current.deleted : []; }
+      if (o.current) { state.items = o.current.items || []; state.custom = o.current.custom || []; state.deleted = Array.isArray(o.current.deleted) ? o.current.deleted : []; state.overrides = o.current.overrides || {}; }
+      applyOverrides();
 
       if (Array.isArray(o.slots)) state.slots = [0, 1, 2, 3, 4].map(i => o.slots[i] || null);
       if (typeof o.curSlot === "number") state.curSlot = o.curSlot;
-      if (typeof o.snap === "number") state.snap = o.snap;
+      state.snap = 1;
       if (o.show) Object.assign(state.show, o.show);
     } catch (e) { /* ignore */ }
   }
@@ -559,11 +571,12 @@
         : placed >= qty ? '<span class="badge yes">已擺放' + (qty > 1 ? " " + placed + "/" + qty : "") + "</span>"
         : '<span class="badge part">已擺放 ' + placed + "/" + qty + "</span>";
       const full = placed >= qty;
-      card.innerHTML = '<div class="ico">' + miniIcon(def) + '</div><div class="meta"><div class="nm">' + esc(def.name) + (qty > 1 ? " ×" + qty : "") + (def.custom ? ' <span class="muted small">自訂</span>' : "") +
+      card.innerHTML = '<div class="card-main"><div class="ico">' + miniIcon(def) + '</div><div class="meta"><div class="nm">' + esc(def.name) + (qty > 1 ? " ×" + qty : "") + (def.custom ? ' <span class="muted small">自訂</span>' : "") +
         '</div><div class="dm">' + esc(dimText(def)) + (def.h ? "（高 " + def.h + "）" : "") + (def.shape === "L" ? "　高 183／73" : "") + '</div></div>' +
-        '<div class="side">' + badge + '<button type="button" class="add-btn" data-add="' + esc(def.id) + '"' + (full ? " disabled" : "") + ' title="放入平面圖">＋ 放入</button>' +
-        '<div class="mini-acts"><button type="button" class="mini-btn" data-copy="' + esc(def.id) + '" title="複製傢俱">複製</button>' +
-        '<button type="button" class="mini-btn del" data-del="' + esc(def.id) + '" title="刪除傢俱">刪除</button></div></div>';
+        '<div class="side">' + badge + '<button type="button" class="add-btn" data-add="' + esc(def.id) + '"' + (full ? " disabled" : "") + ' title="放入平面圖">＋ 放入</button></div></div>' +
+        '<div class="mini-acts"><button type="button" class="mini-btn" data-edit="' + esc(def.id) + '" title="編輯傢俱">✎ 編輯</button>' +
+        '<button type="button" class="mini-btn" data-copy="' + esc(def.id) + '" title="複製傢俱">⧉ 複製</button>' +
+        '<button type="button" class="mini-btn del" data-del="' + esc(def.id) + '" title="刪除傢俱">🗑 刪除</button></div>';
       lib.appendChild(card);
     });
     const total = activeCatalog().reduce((s, d) => s + (d.qty || 1), 0);
@@ -613,6 +626,7 @@
         '<button id="actFlip"' + (def.shape === "L" ? "" : "") + '>⇋ 水平翻轉</button>' +
         '<button id="actLock">' + (it.locked ? "🔓 解除鎖定" : "🔒 鎖定位置") + "</button>" +
         '<button id="actBack">↩ 放回清單</button>' +
+        '<button id="actEdit">✎ 編輯傢俱</button>' +
         '<button id="actCopy">⧉ 複製傢俱</button>' +
         '<button id="actDel" class="danger">🗑 刪除傢俱</button>' +
         "</div>";
@@ -641,6 +655,7 @@
       $("#actBack").onclick = () => removeSel();
       $("#actDel").onclick = () => askDeleteDef(it.defId);
       $("#actCopy").onclick = () => openCopyForm(it.defId);
+      $("#actEdit").onclick = () => openEditForm(it.defId);
       const ew = $("#edW"), ed = $("#edD");
       if (ew) ew.onchange = () => { const def = defOf(it); const v = parseFloat(ew.value); if (v > 0) { pushUndo(); def.w = v; changed(); } };
       if (ed) ed.onchange = () => { const def = defOf(it); const v = parseFloat(ed.value); if (v > 0) { pushUndo(); def.d = v; changed(); } };
@@ -742,6 +757,7 @@
   // copy: open the add-furniture form pre-filled; nothing is created until the user confirms
   function openCopyForm(defId) {
     const def = defById(defId); if (!def) return;
+    formMode = { mode: "copy" }; setFormDimsEnabled(true); $("#formOk").textContent = "加入清單";
     const f = $("#formAdd"); f.reset();
     f.name.value = (def.name + " (複製)").slice(0, 30);
     f.w.value = def.w;
@@ -881,6 +897,8 @@
   lib.addEventListener("pointercancel", () => { libPress = null; });
   lib.addEventListener("scroll", () => { if (libPress) libPress.scrolled = true; }, { passive: true });
   lib.addEventListener("click", e => {
+    const edb = e.target.closest("[data-edit]");
+    if (edb) { openEditForm(edb.dataset.edit); return; }
     const cp = e.target.closest("[data-copy]");
     if (cp) { openCopyForm(cp.dataset.copy); return; }
     const dl = e.target.closest("[data-del]");
@@ -977,7 +995,8 @@
         if (!o || (!o.current && !Array.isArray(o.slots))) throw new Error("格式不啱");
         if (!confirm("匯入會取代目前擺位同 5 個方案紀錄，繼續？")) return;
         pushUndo();
-        if (o.current) { state.items = o.current.items || []; state.custom = o.current.custom || []; state.deleted = Array.isArray(o.current.deleted) ? o.current.deleted : []; }
+        if (o.current) { state.items = o.current.items || []; state.custom = o.current.custom || []; state.deleted = Array.isArray(o.current.deleted) ? o.current.deleted : []; state.overrides = o.current.overrides || {}; }
+      applyOverrides();
 
         if (Array.isArray(o.slots)) state.slots = [0, 1, 2, 3, 4].map(i => o.slots[i] || null);
         state.selected = null; state.curSlot = -1; changed(); renderSlots(); toast("已匯入備份");
@@ -986,17 +1005,57 @@
     rd.readAsText(file);
   }
 
+  // ---------------- edit furniture ----------------
+  let formMode = { mode: "add" };
+  function setFormDimsEnabled(on) {
+    const f = $("#formAdd"); f.w.disabled = !on; f.h.disabled = !on;
+  }
+  function openEditForm(defId) {
+    const def = defById(defId); if (!def) return;
+    const f = $("#formAdd"); f.reset();
+    formMode = { mode: "edit", id: defId };
+    f.name.value = def.name;
+    f.w.value = def.w;
+    f.h.value = def.d;
+    f.cat.value = ["living", "master", "kids", "kitchen"].includes(def.cat) ? def.cat : "living";
+    f.color.value = def.color || "#c9b79c";
+    $("#addTitle").textContent = "編輯傢俱";
+    $("#formOk").textContent = "儲存變更";
+    const note = $("#copyNote");
+    if (def.shape === "L") {
+      setFormDimsEnabled(false);
+      note.hidden = false; note.textContent = "L 形組合床的尺寸固定（主體 207×104 ＋ 伸出 60×44），只可以修改名稱、分類同顏色。";
+    } else { setFormDimsEnabled(true); note.hidden = true; }
+    $("#dlgAdd").showModal();
+    setTimeout(() => { f.name.focus(); f.name.select(); }, 50);
+  }
+  function saveEdit(defId, f, name, w, d) {
+    const def = defById(defId); if (!def) return;
+    pushUndo();
+    const color = f.color.value || def.color || "#c9b79c";
+    if (def.custom) {
+      Object.assign(def, { name, cat: f.cat.value, color });
+      if (w > 0) def.w = w; if (d > 0) def.d = d;
+    } else {
+      const o = Object.assign({}, state.overrides[defId], { name, cat: f.cat.value, color });
+      if (def.shape !== "L") { if (w > 0) o.w = w; if (d > 0) o.d = d; }
+      state.overrides[defId] = o;
+      applyOverrides();
+    }
+    formMode = { mode: "add" };
+    changed(); toast("已儲存「" + name + "」");
+  }
+
   // ---------------- wiring ----------------
   function syncToggles() {
-    ["doors", "outlets", "dims", "ruler"].forEach(k => {
+    ["doors", "dims", "ruler"].forEach(k => {
       const b = document.querySelector('.toggle[data-key="' + k + '"]');
       b.classList.toggle("on", !!state.show[k]);
     });
     gDoors.style.display = state.show.doors ? "" : "none";
-    gOutlets.style.display = state.show.outlets ? "" : "none";
+    gOutlets.style.display = "";
     gDims.style.display = state.show.dims ? "" : "none";
     svg.classList.toggle("ruler", state.show.ruler);
-    $("#snapSel").value = String(state.snap);
   }
   function init() {
     loadPersisted();
@@ -1010,7 +1069,6 @@
       if (k === "ruler" && !state.show.ruler) state.ruler = null;
       syncToggles(); renderFurniture(); renderInspector(); persist();
     });
-    $("#snapSel").onchange = e => { state.snap = parseInt(e.target.value, 10) || 0; persist(); };
     $("#btnUndo").onclick = undo; $("#btnRedo").onclick = redo;
     $("#btnPng").onclick = exportPNG;
     $("#btnSlots").onclick = openSlots;
@@ -1022,7 +1080,7 @@
       const p = e.target.closest(".pill"); if (!p) return;
       state.cat = p.dataset.cat; document.querySelectorAll(".pill").forEach(x => x.classList.toggle("active", x === p)); renderLib();
     };
-    $("#btnAdd").onclick = () => { $("#formAdd").reset(); $("#addTitle").textContent = "新增傢俱"; $("#copyNote").hidden = true; $("#dlgAdd").showModal(); };
+    $("#btnAdd").onclick = () => { formMode = { mode: "add" }; $("#formAdd").reset(); setFormDimsEnabled(true); $("#formOk").textContent = "加入清單"; $("#addTitle").textContent = "新增傢俱"; $("#copyNote").hidden = true; $("#dlgAdd").showModal(); };
     $("#confirmCancel").onclick = () => { pendingDelete = null; $("#dlgConfirm").close(); };
     $("#confirmOk").onclick = () => confirmDeleteDef();
     $("#btnRestore").onclick = () => { if (!state.deleted.length) return; pushUndo(); state.deleted = []; changed(); updateRestoreBtn(); toast("已還原原有傢俱"); };
@@ -1031,6 +1089,7 @@
       if (e.submitter && e.submitter.value === "cancel") return;
       const name = f.name.value.trim(); const w = parseFloat(f.w.value), d = parseFloat(f.h.value);
       if (!name || !(w > 0) || !(d > 0)) return;
+      if (formMode.mode === "edit") { saveEdit(formMode.id, f, name, w, d); return; }
       pushUndo();
       state.custom.push({ id: "custom_" + Date.now().toString(36), custom: true, cat: f.cat.value, name, w, d, color: f.color.value || "#c9b79c" });
       changed(); toast("已加入「" + name + "」");

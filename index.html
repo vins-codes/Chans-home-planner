@@ -18,15 +18,7 @@
   </div>
   <div class="tools">
     <button class="mobile-only" id="btnLeft" title="傢俱清單">☰ 傢俱</button>
-    <label class="tool">格線對齊
-      <select id="snapSel">
-        <option value="0">關閉</option>
-        <option value="1">1cm</option>
-        <option value="5" selected>5cm</option>
-      </select>
-    </label>
     <button class="tool toggle on" id="tgDoors" data-key="doors">顯示門軌跡</button>
-    <button class="tool toggle on" id="tgOutlets" data-key="outlets">顯示插座</button>
     <button class="tool toggle" id="tgDims" data-key="dims">顯示尺寸</button>
     <button class="tool toggle" id="tgRuler" data-key="ruler">📏 量度尺</button>
     <span class="sep"></span>
@@ -133,7 +125,7 @@
     </div>
     <div class="dlg-foot end">
       <button value="cancel" formnovalidate>取消</button>
-      <button value="ok" class="primary">加入清單</button>
+      <button value="ok" class="primary" id="formOk">加入清單</button>
     </div>
   </form>
 </dialog>
