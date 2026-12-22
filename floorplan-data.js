@@ -51,6 +51,7 @@
     [[KL,0],[KL,KB]],
     [[BL,KY0],[BL,KB]],
     [[BL,KB],[XR,KB]],
+    [[KL,KB],[BL,KB]],           // 廚房／客廳之間間隔牆（FD5 門洞 13..88 留空）
     [[XL,T0],[XL,MB],[XR,MB],[XR,T0]],
     [[XL,T0],[HL,T0]],
     [[HR,T0],[XR,T0]],

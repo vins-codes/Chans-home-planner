@@ -46,6 +46,7 @@
     show: { doors: true, outlets: true, dims: false, ruler: false },
     cat: "all", search: "",
     slots: [null, null, null, null, null],
+    deleted: [],        // ids of deleted built-in furniture
     curSlot: -1,
     view: { x: FP.bounds.x0, y: FP.bounds.y0, w: FP.bounds.x1 - FP.bounds.x0, h: FP.bounds.y1 - FP.bounds.y0 },
     ruler: null,
@@ -228,11 +229,12 @@
 
   // ---------------- persistence ----------------
   function snapshot() {
-    return JSON.stringify({ items: state.items, custom: state.custom });
+    return JSON.stringify({ items: state.items, custom: state.custom, deleted: state.deleted });
   }
   function restore(snap) {
     const o = JSON.parse(snap);
     state.items = o.items || []; state.custom = o.custom || [];
+    state.deleted = Array.isArray(o.deleted) ? o.deleted : [];
     if (state.selected && !state.items.find(i => i.uid === state.selected)) state.selected = null;
   }
   function persist() {
@@ -246,7 +248,8 @@
     try {
       const raw = localStorage.getItem(LS_KEY); if (!raw) return;
       const o = JSON.parse(raw);
-      if (o.current) { state.items = o.current.items || []; state.custom = o.current.custom || []; }
+      if (o.current) { state.items = o.current.items || []; state.custom = o.current.custom || []; state.deleted = Array.isArray(o.current.deleted) ? o.current.deleted : []; }
+
       if (Array.isArray(o.slots)) state.slots = [0, 1, 2, 3, 4].map(i => o.slots[i] || null);
       if (typeof o.curSlot === "number") state.curSlot = o.curSlot;
       if (typeof o.snap === "number") state.snap = o.snap;
@@ -541,7 +544,8 @@
 
   // ---------------- sidebar library ----------------
   function instancesOf(defId) { return state.items.filter(i => i.defId === defId); }
-  function allDefs() { return CATALOG.concat(state.custom); }
+  function allDefs() { return CATALOG.filter(d => !state.deleted.includes(d.id)).concat(state.custom); }
+  function activeCatalog() { return CATALOG.filter(d => !state.deleted.includes(d.id)); }
   function renderLib() {
     const lib = $("#lib"); lib.innerHTML = "";
     const q = state.search.trim();
@@ -557,11 +561,13 @@
       const full = placed >= qty;
       card.innerHTML = '<div class="ico">' + miniIcon(def) + '</div><div class="meta"><div class="nm">' + esc(def.name) + (qty > 1 ? " ×" + qty : "") + (def.custom ? ' <span class="muted small">自訂</span>' : "") +
         '</div><div class="dm">' + esc(dimText(def)) + (def.h ? "（高 " + def.h + "）" : "") + (def.shape === "L" ? "　高 183／73" : "") + '</div></div>' +
-        '<div class="side">' + badge + '<button type="button" class="add-btn" data-add="' + esc(def.id) + '"' + (full ? " disabled" : "") + ' title="放入平面圖">＋ 放入</button></div>';
+        '<div class="side">' + badge + '<button type="button" class="add-btn" data-add="' + esc(def.id) + '"' + (full ? " disabled" : "") + ' title="放入平面圖">＋ 放入</button>' +
+        '<div class="mini-acts"><button type="button" class="mini-btn" data-copy="' + esc(def.id) + '" title="複製傢俱">複製</button>' +
+        '<button type="button" class="mini-btn del" data-del="' + esc(def.id) + '" title="刪除傢俱">刪除</button></div></div>';
       lib.appendChild(card);
     });
-    const total = CATALOG.reduce((s, d) => s + (d.qty || 1), 0);
-    $("#libCount").textContent = "（" + CATALOG.length + "款 / " + total + "件" + (state.custom.length ? " ＋自訂 " + state.custom.length : "") + "）";
+    const total = activeCatalog().reduce((s, d) => s + (d.qty || 1), 0);
+    $("#libCount").textContent = "（" + activeCatalog().length + "款 / " + total + "件" + (state.custom.length ? " ＋自訂 " + state.custom.length : "") + "）";
   }
   function miniIcon(def) {
     const W = 56, H = 42;
@@ -607,7 +613,8 @@
         '<button id="actFlip"' + (def.shape === "L" ? "" : "") + '>⇋ 水平翻轉</button>' +
         '<button id="actLock">' + (it.locked ? "🔓 解除鎖定" : "🔒 鎖定位置") + "</button>" +
         '<button id="actBack">↩ 放回清單</button>' +
-        (def.custom ? '<button id="actDel" class="danger">🗑 刪除自訂傢俱</button>' : "") +
+        '<button id="actCopy">⧉ 複製傢俱</button>' +
+        '<button id="actDel" class="danger">🗑 刪除傢俱</button>' +
         "</div>";
       const ov = overlaps.get(it.uid);
       if (ov && ov.length) {
@@ -622,8 +629,8 @@
         '<button data-sel="' + o.uid + '" class="' + (overlaps.has(o.uid) ? "bad" : "") + '">' + (overlaps.has(o.uid) ? "🔴 " : "") + esc(labelOf(o)) + "</button>").join("") + "</div>";
     }
     box.innerHTML = html;
-    const total = CATALOG.reduce((s, d) => s + (d.qty || 1), 0);
-    const placedBase = state.items.filter(i => CATALOG.find(d => d.id === i.defId)).length;
+    const total = activeCatalog().reduce((s, d) => s + (d.qty || 1), 0);
+    const placedBase = state.items.filter(i => activeCatalog().find(d => d.id === i.defId)).length;
     $("#placedCount").textContent = placedBase + " / " + total + " 件" + (state.items.length > placedBase ? "（＋自訂 " + (state.items.length - placedBase) + "）" : "");
     $("#progressBar").style.width = (placedBase / total * 100) + "%";
 
@@ -632,7 +639,8 @@
       $("#actFlip").onclick = () => flipSel();
       $("#actLock").onclick = () => { pushUndo(); it.locked = !it.locked; changed(); };
       $("#actBack").onclick = () => removeSel();
-      const del = $("#actDel"); if (del) del.onclick = () => deleteCustom(it.defId);
+      $("#actDel").onclick = () => askDeleteDef(it.defId);
+      $("#actCopy").onclick = () => openCopyForm(it.defId);
       const ew = $("#edW"), ed = $("#edD");
       if (ew) ew.onchange = () => { const def = defOf(it); const v = parseFloat(ew.value); if (v > 0) { pushUndo(); def.w = v; changed(); } };
       if (ed) ed.onchange = () => { const def = defOf(it); const v = parseFloat(ed.value); if (v > 0) { pushUndo(); def.d = v; changed(); } };
@@ -678,7 +686,8 @@
         state.items = JSON.parse(JSON.stringify(s.items));
         // merge custom defs from slot
         (s.custom || []).forEach(c => { const ex = state.custom.find(x => x.id === c.id); if (ex) Object.assign(ex, c); else state.custom.push(JSON.parse(JSON.stringify(c))); });
-        state.selected = null; state.curSlot = i; changed(); toast("已載入 " + s.name);
+        state.deleted = state.deleted.filter(id => !state.items.some(it => it.defId === id));
+        state.selected = null; state.curSlot = i; changed(); updateRestoreBtn(); toast("已載入 " + s.name);
       };
       div.querySelector('[data-a=rename]').onclick = () => {
         if (!s) return; const n = prompt("方案名稱", s.name); if (n && n.trim()) { s.name = n.trim().slice(0, 20); persist(); renderSlots(); }
@@ -702,12 +711,49 @@
     const def = defOf(it); if (def && def.shape !== "L") toast("水平翻轉：長方形外觀不變" + (def.kind ? "" : ""));
   }
   function removeSel() { const it = selected(); if (!it) return; pushUndo(); state.items = state.items.filter(o => o !== it); state.selected = null; changed(); }
-  function deleteCustom(defId) {
-    if (!confirm("刪除呢件自訂傢俱？")) return;
+  // delete from catalogue (built-in or custom) with in-app confirmation
+  let pendingDelete = null;
+  function askDeleteDef(defId) {
+    const def = defById(defId); if (!def) return;
+    pendingDelete = defId;
+    const placed = instancesOf(defId).length;
+    $("#confirmMsg").innerHTML = "確定要刪除「<b>" + esc(def.name) + "</b>」嗎？" +
+      (placed ? "<br>呢件傢俱目前有 " + placed + " 件喺平面圖上，會一併移除。" : "") +
+      (!def.custom ? '<br><span class="muted small">刪除後可以用清單底部「還原已刪除的原有傢俱」搵返。</span>' : "");
+    $("#dlgConfirm").showModal();
+  }
+  function confirmDeleteDef() {
+    const defId = pendingDelete; pendingDelete = null;
+    $("#dlgConfirm").close();
+    const def = defById(defId); if (!def) return;
     pushUndo();
-    state.custom = state.custom.filter(c => c.id !== defId);
+    if (def.custom) state.custom = state.custom.filter(c => c.id !== defId);
+    else if (!state.deleted.includes(defId)) state.deleted.push(defId);
     state.items = state.items.filter(i => i.defId !== defId);
-    state.selected = null; changed();
+    if (state.selected && !state.items.find(i => i.uid === state.selected)) state.selected = null;
+    changed(); updateRestoreBtn();
+    toast("已刪除「" + def.name + "」");
+  }
+  function updateRestoreBtn() {
+    const b = $("#btnRestore"); if (!b) return;
+    b.hidden = !state.deleted.length;
+    b.textContent = "↺ 還原已刪除的原有傢俱（" + state.deleted.length + "）";
+  }
+  // copy: open the add-furniture form pre-filled; nothing is created until the user confirms
+  function openCopyForm(defId) {
+    const def = defById(defId); if (!def) return;
+    const f = $("#formAdd"); f.reset();
+    f.name.value = (def.name + " (複製)").slice(0, 30);
+    f.w.value = def.w;
+    f.h.value = def.shape === "L" ? 104 : def.d;
+    f.cat.value = ["living", "master", "kids", "kitchen"].includes(def.cat) ? def.cat : "living";
+    f.color.value = def.color || "#c9b79c";
+    $("#addTitle").textContent = "複製傢俱";
+    const note = $("#copyNote");
+    if (def.shape === "L") { note.hidden = false; note.textContent = "原傢俱係 L 形（主體 207×104 ＋ 伸出 60×44，總佔地 207×148）。複製會變成普通長方形，可以自行修改尺寸。"; }
+    else note.hidden = true;
+    $("#dlgAdd").showModal();
+    setTimeout(() => { f.name.focus(); f.name.select(); }, 50);
   }
   function nudge(dx, dy) {
     const it = selected(); if (!it || it.locked) return;
@@ -835,6 +881,10 @@
   lib.addEventListener("pointercancel", () => { libPress = null; });
   lib.addEventListener("scroll", () => { if (libPress) libPress.scrolled = true; }, { passive: true });
   lib.addEventListener("click", e => {
+    const cp = e.target.closest("[data-copy]");
+    if (cp) { openCopyForm(cp.dataset.copy); return; }
+    const dl = e.target.closest("[data-del]");
+    if (dl) { askDeleteDef(dl.dataset.del); return; }
     const b = e.target.closest(".add-btn");
     if (!b || b.disabled) { libPress = null; return; }
     const p = libPress; libPress = null;
@@ -927,7 +977,8 @@
         if (!o || (!o.current && !Array.isArray(o.slots))) throw new Error("格式不啱");
         if (!confirm("匯入會取代目前擺位同 5 個方案紀錄，繼續？")) return;
         pushUndo();
-        if (o.current) { state.items = o.current.items || []; state.custom = o.current.custom || []; }
+        if (o.current) { state.items = o.current.items || []; state.custom = o.current.custom || []; state.deleted = Array.isArray(o.current.deleted) ? o.current.deleted : []; }
+
         if (Array.isArray(o.slots)) state.slots = [0, 1, 2, 3, 4].map(i => o.slots[i] || null);
         state.selected = null; state.curSlot = -1; changed(); renderSlots(); toast("已匯入備份");
       } catch (err) { alert("匯入失敗：" + err.message); }
@@ -971,7 +1022,10 @@
       const p = e.target.closest(".pill"); if (!p) return;
       state.cat = p.dataset.cat; document.querySelectorAll(".pill").forEach(x => x.classList.toggle("active", x === p)); renderLib();
     };
-    $("#btnAdd").onclick = () => { $("#formAdd").reset(); $("#dlgAdd").showModal(); };
+    $("#btnAdd").onclick = () => { $("#formAdd").reset(); $("#addTitle").textContent = "新增傢俱"; $("#copyNote").hidden = true; $("#dlgAdd").showModal(); };
+    $("#confirmCancel").onclick = () => { pendingDelete = null; $("#dlgConfirm").close(); };
+    $("#confirmOk").onclick = () => confirmDeleteDef();
+    $("#btnRestore").onclick = () => { if (!state.deleted.length) return; pushUndo(); state.deleted = []; changed(); updateRestoreBtn(); toast("已還原原有傢俱"); };
     $("#formAdd").addEventListener("submit", e => {
       const f = e.target;
       if (e.submitter && e.submitter.value === "cancel") return;
@@ -989,7 +1043,7 @@
     $("#btnRight").onclick = () => { $("#right").classList.toggle("open"); $("#left").classList.remove("open"); };
     document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => $("#" + b.dataset.close).classList.remove("open"));
 
-    renderLib(); renderFurniture(); renderInspector(); renderSlots(); updateUndoBtns();
+    renderLib(); renderFurniture(); renderInspector(); renderSlots(); updateUndoBtns(); updateRestoreBtn();
   }
 
   // expose for testing
