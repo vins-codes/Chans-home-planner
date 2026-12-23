@@ -8,6 +8,9 @@
   const KB = 145.0;                 // 玄關底／客廳頂
   const LB = KB + 411;              // 客廳底
   const KY0 = KB - 145.5;           // 廚房頂：廚房深 145.5 = 廚櫃 56.5 + 走道 89（Vincent 2026-12-22 更正）
+  const SHIFT = 66;
+  const KY0n = KY0 + SHIFT;
+  const KYb = KB + SHIFT;
   const BY0 = KB - 167;             // 陽台頂
   const BL = XR - 200, KL = BL - 306;
   const T0 = LB;
@@ -33,8 +36,8 @@
     { x: 0,  y: 0,   w: KL,      h: KB,        c: "#f7f3ea" }, // 玄關 + 通道
     { x: XL, y: KB,  w: XR - XL, h: LB - KB,   c: "#fdf6e3" }, // 客廳
     { x: XL, y: 0,   w: KL - XL, h: KB,        c: "#fdf6e3" }, // 通道
-    { x: KL, y: KY0, w: BL - KL, h: KB - KY0,  c: "#eef4f7" }, // 廚房
-    { x: BL, y: BY0, w: XR - BL, h: KB - BY0,  c: "#eef4f7" }, // 陽台
+    { x: KL, y: KY0n, w: BL - KL, h: KYb - KY0n,  c: "#eef4f7" }, // 廚房（預覽：向下移 66）
+    { x: BL, y: BY0 + SHIFT, w: XR - BL, h: 167, c: "#eef4f7" }, // 預覽：陽台成個向下移 66，保持 200 × 167 長方形
     { x: XL, y: T0,  w: DUCT,    h: T2B - T0,  c: "#dddddd" }, // 管道
     { x: TL, y: T0,  w: TR - TL, h: 135,       c: "#eef4f7" }, // 廁所1
     { x: TL, y: T1B, w: TR - TL, h: 135,       c: "#eef4f7" }, // 廁所2
@@ -47,11 +50,11 @@
 
   // walls: polylines exactly as drawn in the script
   const wallLines = [
-    [[0,0],[KL,0],[KL,KY0],[BL,KY0],[BL,BY0],[XR,BY0],[XR,LB],[XL,LB],[XL,KB],[0,KB],[0,0]],
-    [[KL,0],[KL,KB]],
-    [[BL,KY0],[BL,KB]],
-    [[BL,KB],[XR,KB]],
-    [[KL,KB],[BL,KB]],           // 廚房／客廳之間間隔牆（FD5 門洞 13..88 留空）
+    [[0,0],[KL,0],[KL,KY0n],[BL,KY0n],[BL,BY0 + SHIFT],[XR,BY0 + SHIFT],[XR,LB],[XL,LB],[XL,KB],[0,KB],[0,0]],
+    [[KL,0],[KL,KYb]],
+    [[BL,BY0 + SHIFT],[BL,KYb]],
+    [[BL,KYb],[XR,KYb]],
+    [[KL,KYb],[BL,KYb]],           // 廚房／客廳之間間隔牆，向下移 66（FD5 門洞 13..88 留空）
     [[XL,T0],[XL,MB],[XR,MB],[XR,T0]],
     [[XL,T0],[HL,T0]],
     [[HR,T0],[XR,T0]],
@@ -71,8 +74,8 @@
   // openings drawn white over walls (door openings + 通道開口)
   const doors = [
     { hinge: [0, 0],          w: DH, leaf: [0, 1],  swing: [1, 0],  label: "大門 FD1", name: "大門 FD1" }, // 門洞喺玄關左牆靠上，下面留 51；向玄關內（右）開
-    { hinge: [KL + 13, KB],   w: 75, leaf: [1, 0],  swing: [0, -1], label: "FD5",      name: "廚房門 FD5" },
-    { hinge: [BL, KB - 83],   w: 81, leaf: [0, 1],  swing: [1, 0],  label: "D5 81",    name: "陽台門 D5" },
+    { hinge: [KL + 13, KYb],  w: 75, leaf: [1, 0],  swing: [0, -1], label: "FD5",      name: "廚房門 FD5" },
+    { hinge: [BL, KB - 83 + SHIFT], w: 81, leaf: [0, 1], swing: [1, 0], label: "D5 81", name: "陽台門 D5" },
     { hinge: [TR, T0 + 8],    w: 67, leaf: [0, 1],  swing: [-1, 0], label: "D4 67",    name: "廁所1門 D4" },
     { hinge: [TR - 6, T2B],   w: 67, leaf: [-1, 0], swing: [0, -1], label: "D4 67",    name: "廁所2門 D4" },
     { hinge: [HL, T2B + 8],   w: 80, leaf: [0, 1],  swing: [-1, 0], label: "D3",       name: "主臥門 D3" },
@@ -98,16 +101,16 @@
   // solid built-ins (columns, counter, shaft, duct) — rectangles
   const solids = [
     { x: 295, y: KB - 50, w: 124, h: 50, c: "#555", name: "玄關方柱", label: "方柱", lc: "#fff" },
-    { x: KL + 92, y: KY0, w: BL - KL - 92, h: 56.5, c: "#d9c7a7", name: "廚櫃", label: "廚櫃（木櫃）深 56.5", lc: "#222", lw: 1.2 },
-    { x: BL, y: BY0, w: 14, h: 84, c: "#bbb", name: "陽台凸牆", hatch: true, lw: 1 },
-    { x: XR - 104, y: KB, w: 104, h: 105, c: "#555", name: "客廳右上柱", label: "柱\n104×105", lc: "#fff" },
+    { x: KL + 92, y: KY0n, w: BL - KL - 92, h: 56.5, c: "#d9c7a7", name: "廚櫃", label: "廚櫃（木櫃）深 56.5", lc: "#222", lw: 1.2 },
+    { x: BL, y: BY0 + SHIFT, w: 14, h: 84, c: "#bbb", name: "陽台凸牆", hatch: true, lw: 1 },
+    { x: XR - 104, y: KYb, w: 104, h: 105, c: "#555", name: "客廳右上柱", label: "柱\n104×105", lc: "#fff" },
     { x: px, y: MB - 27, w: 105, h: 27, c: "#bbb", name: "臥室C柱", hatch: true, lw: 1.2 },
     { x: XL, y: T0, w: DUCT, h: T2B - T0, c: "none", name: "管道" },
   ];
 
   const outlets = [
     [XL, KB + 95, "l"],
-    [XR - 104 - 45, KB, "t"],
+    [XR - 104 - 45, KYb, "t"],
     [XL + 257 + 81 + 45, LB, "b"],
     [XR - 30, LB, "b"],
     [BWL + 200, T0, "t"],
@@ -122,10 +125,10 @@
   const c_area = (290 * 400 - 105 * 27) / 1e4;
   const labels = [
     { x: 150, y: 80, t: "玄關\n深 145\n約 " + f1(XL * KB / 1e4) + "㎡", s: 15, b: true },
-    { x: KL + (BL - KL) / 2 + 10, y: KY0 + 56.5 + 22, t: "廚房\n306 × 145.5\n約 " + f1((BL - KL) * 145.5 / 1e4) + "㎡", s: 14, b: true },
-    { x: KL + (BL - KL) / 2 + 10, y: KB - 22, t: "廚房門 200×75", s: 11, c: "#c0392b" },
-    { x: BL + (XR - BL) / 2 + 26, y: BY0 + 50, t: "陽台\n200 × 167\n約 " + f1(200 * 167 / 1e4) + "㎡", s: 14, b: true },
-    { x: XL + (XR - XL) / 2, y: KB + 250, t: "客廳 + 餐廳\n闊 638（257＋81＋300）× 深 411\n約 " + f1(638 * 411 / 1e4) + "㎡（" + f1(ping(638 * 411 / 1e4)) + "坪）", s: 18, b: true },
+    { x: KL + (BL - KL) / 2 + 10, y: KY0n + 56.5 + 22, t: "廚房\n306 × 145.5\n約 " + f1((BL - KL) * 145.5 / 1e4) + "㎡", s: 14, b: true },
+    { x: KL + (BL - KL) / 2 + 10, y: KYb - 22, t: "廚房門 200×75", s: 11, c: "#c0392b" },
+    { x: BL + (XR - BL) / 2 + 26, y: BY0 + SHIFT + 50, t: "陽台\n200 × 167\n約 " + f1(200 * 167 / 1e4) + "㎡", s: 14, b: true },
+    { x: XL + (XR - XL) / 2, y: KB + 250, t: "客廳 + 餐廳\n闊 638（257＋81＋300）× 深 345\n約 " + f1(638 * 345 / 1e4) + "㎡（" + f1(ping(638 * 345 / 1e4)) + "坪）", s: 18, b: true },
     { x: XL + DUCT / 2, y: (T0 + T2B) / 2, t: "管\n道", s: 13 },
     { x: tc + 10, y: T0 + 55, t: "廁所 1\n248 × 135\n約 " + f1(248 * 135 / 1e4) + "㎡", s: 13, b: true },
     { x: TL + 54, y: T1B + 56, t: "廁所 2\n245 × 135\n約 " + f1(245 * 135 / 1e4) + "㎡\n（主臥套房）", s: 12, b: true },
@@ -138,18 +141,18 @@
   // dimension annotations (顯示尺寸)
   const kx = (KL + 92 + BL) / 2 - 20;
   const dims = [
-    { t: "h", a: 0, b: KL, p: KY0 - 40, l: "528" },
+    { t: "h", a: 0, b: KL, p: KY0n - 40, l: "528" },
     { t: "v", a: KB - 51, b: KB, p: -22, l: "51" },
     { t: "v", a: 0, b: KB, p: 150, l: "145" },
     { t: "h", a: 0, b: 295, p: KB + 24, l: "295" },
     { t: "h", a: 295, b: XL, p: KB - 58, l: "124" },
     { t: "v", a: 0, b: KB - 50, p: 262, l: "94" },
     { t: "h", a: XL, b: KL, p: KB - 22, l: "104" },
-    { t: "v", a: KY0, b: KB, p: KL - 22, l: "145.5" },
-    { t: "h", a: KL, b: KL + 92, p: KY0 - 20, l: "92" },
-    { t: "v", a: KY0 + 56.5, b: KB, p: kx, l: "89" },
-    { t: "h", a: KL + 13 + 75, b: BL, p: KB + 22, l: "218" },
-    { t: "h", a: KL + 13 + 75, b: XR - 104, p: KB + 128, l: "325（FD5 右門框至柱左邊）" },
+    { t: "v", a: KY0n, b: KYb, p: KL - 22, l: "145.5" },
+    { t: "h", a: KL, b: KL + 92, p: KY0n - 20, l: "92" },
+    { t: "v", a: KY0n + 56.5, b: KYb, p: kx, l: "89" },
+    { t: "h", a: KL + 13 + 75, b: BL, p: KYb + 22, l: "218" },
+    { t: "h", a: KL + 13 + 75, b: XR - 104, p: KYb + 128, l: "325（FD5 右門框至柱左邊）" },
     { t: "v", a: KB, b: LB, p: XL - 30, l: "411" },
     { t: "h", a: XL, b: XL + 257, p: LB - 40, l: "257" },
     { t: "h", a: XL + 257, b: XL + 338, p: LB - 40, l: "81" },
